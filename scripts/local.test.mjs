@@ -64,7 +64,7 @@ test("midnight refresh keeps forms intact and discards a reply older than a cust
   const context = vm.createContext({
     data: { preferences: { motto_date: "2026-11-02" } }, view: "dash",
     document: { visibilityState: "visible" }, today: () => "2026-11-03",
-    $: (selector) => selector.endsWith("h1") ? heading : date,
+    $: (selector) => selector.endsWith("daily-note") ? heading : date,
     api: () => { calls++; return new Promise((resolve) => { finish = resolve; }); },
   });
   vm.runInContext(entry, context);
@@ -85,13 +85,15 @@ test("midnight refresh keeps forms intact and discards a reply older than a cust
   context.view = "settings";
   context.data.preferences.motto_date = "2026-11-02";
   let formTouches = 0;
-  context.$ = () => { formTouches++; return null; };
+  const compact = {};
+  context.$ = (selector) => { if (selector === "#module-motto") return compact; formTouches++; return null; };
   const inSettings = context.refreshDailyMotto();
   finish({ preferences: { dashboard_motto: "设置中的新一天", motto_date: "2026-11-03" } });
   await inSettings;
   assert.equal(context.data.preferences.dashboard_motto, "设置中的新一天");
   assert.equal(heading.textContent, "今天");
   assert.equal(formTouches, 0);
+  assert.equal(compact.textContent, "设置中的新一天");
 });
 
 for (const operation of ["receipt", "restore"])

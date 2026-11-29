@@ -23,13 +23,9 @@
           <p>个人案件与费用管理</p>
         </div>
         <nav aria-label="主导航">
-          <button data-nav="dash" class="nav-active">
-            <span aria-hidden="true">▦</span>工作台</button
-          ><button data-nav="cases">
-            <span aria-hidden="true">▤</span>案件台账</button
-          ><button data-nav="settings">
-            <span aria-hidden="true">⊞</span>设置与备份
-          </button>
+          <button data-nav="dash" class="nav-active" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v9H3z M14 3h7v5h-7z M3 16h7v5H3z M14 12h7v9h-7z"/></svg>工作台</button>
+          <button data-nav="cases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v12H3z M7 12h10 M7 16h7"/></svg>案件台账</button>
+          <button data-nav="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8 M3 17h10m4 0h4 M9 4v6h4V4z M13 14v6h4v-6z"/></svg>设置与备份</button>
         </nav>
         <div class="sidebar-bottom">
           <span class="local-dot"></span>
@@ -40,7 +36,7 @@
       </aside>
       <main>
         <header>
-          <span id="crumb">工作台</span>
+          <div class="header-context"><span id="crumb">工作台</span><span id="module-motto" hidden></span></div>
           <div class="header-updates">
             <span id="data-updated"></span
             ><button class="text-button" data-action="refresh">刷新</button>

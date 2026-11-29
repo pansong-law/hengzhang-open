@@ -22,7 +22,7 @@ async function launch(expectedMotto = dailyMotto()) {
   application = await electron.launch({
     ...(executable
       ? { executablePath: executable, args: [] }
-      : { args: ["."] }),
+      : { args: ["--proxy-server=http://127.0.0.1:1", "."] }),
     cwd: process.cwd(),
     env,
     timeout: 60000,
@@ -37,7 +37,7 @@ async function launch(expectedMotto = dailyMotto()) {
       external.push(r.url());
   });
   await expect(
-    page.getByRole("heading", { name: expectedMotto }),
+    page.locator(".daily-note").filter({ hasText: expectedMotto }),
   ).toBeVisible();
   await application.evaluate(({ BrowserWindow }, dir) => {
     globalThis.testDownloads = [];
@@ -104,6 +104,19 @@ try {
   );
   await expect(page.locator("body")).not.toContainText("离线使用 · 无须登录");
   await expect(page.locator("body")).not.toContainText("件案件与项目");
+  // Recreate a suspended renderer holding yesterday's note; keep the Mac clock untouched.
+  const prefs = (await request(page, "preferences")).preferences;
+  await page.route("**/api/workspace", async route => {
+    const res = await route.fetch(), payload = await res.json();
+    payload.preferences = {...prefs, motto_date: "2000-01-01", dashboard_motto: "昨日测试短句"};
+    await route.fulfill({json:payload});
+  });
+  await page.reload();
+  await expect(page.locator(".daily-note")).toHaveText("昨日测试短句");
+  await application.evaluate(({powerMonitor}) => powerMonitor.emit("resume"));
+  await expect(page.locator(".daily-note")).toHaveText(prefs.dashboard_motto);
+  await expect(page.locator(".welcome-strip time")).toHaveAttribute("datetime",prefs.motto_date);
+  await page.unroute("**/api/workspace");
   const security = await application.evaluate(({ BrowserWindow }) => {
     const p =
       BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences();
@@ -130,8 +143,8 @@ try {
   await expect(subject).toHaveValue("12345.67");
   await page.locator("[name=lawyer]").fill("外部律师");
   await page.locator("[name=contract_amount]").fill("10000.50");
-  await page.locator("[name=invoice_amount]").fill("5000");
-  await page.locator("[name=collected_amount]").fill("1000");
+
+
   await page.locator("[name=invoiced_unpaid]").fill("4500.75");
   await page.locator("[name=fee_note]").fill("签约支付，余款结案后支付");
   await page.getByRole("button", { name: "保存案件", exact: true }).click();
@@ -148,6 +161,28 @@ try {
   await page.getByRole("button", { name: "案件台账", exact: true }).click();
   await expect(page.locator("#case-table")).toContainText("MAC-001");
   await expect(page.locator("#case-table")).toContainText("张女士 13800000000");
+  await expect(page.locator("#module-motto")).toHaveText(dailyMotto());
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 720));
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(800);
+  await application.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.25));
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(640);
+  await expect(page.getByRole("region", {name:"案件台账"})).toBeVisible();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await application.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+  const region = page.getByRole("region", {name:"案件台账"});
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(800);
+  await application.evaluate(({app,BrowserWindow})=>{app.focus({steal:true});BrowserWindow.getAllWindows()[0].focus()});
+  await page.bringToFront();
+  await region.focus();
+  await expect(region).toBeFocused();
+  await expect.poll(()=>region.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeGreaterThan(0);
+  await region.press("ArrowRight");
+  await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log("Mac 窄窗像素倍率:", await page.evaluate(() => devicePixelRatio));
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1380, 900));
+  await page.locator("#filter-q").fill("不存在的案号");
+  await page.getByRole("button", {name:"清除筛选"}).press("Enter");
   const initialActions = await page.locator("#case-table tbody tr")
     .filter({ hasText: "MAC-001" })
     .locator(".table-actions [data-action]")
@@ -157,11 +192,17 @@ try {
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   await expect(subject).toHaveValue("12345.67");
   await subject.fill("0．08");
+  await page.locator("[name=invoice_amount]").fill("5000");
   await expect(page.locator("[name=invoiced_unpaid]")).toHaveValue("4500.75");
   await page.locator("[name=invoiced_unpaid]").fill("3250.05");
   await page.getByRole("button", { name: "保存案件", exact: true }).click();
   await expect(page.locator("#modal")).not.toBeVisible();
   await expect(page.locator("#case-table")).toContainText("3,250.05");
+  await page.getByRole("button", { name: "到账", exact: true }).click();
+  await page.locator("[name=amount]").fill("1000");
+  await page.locator("[name=note]").fill("本次到账");
+  await page.getByRole("button", { name: "登记到账", exact: true }).click();
+  await expect(page.locator("#modal")).not.toBeVisible();
   await page.getByRole("button", { name: "到账", exact: true }).click();
   await page.locator("[name=amount]").fill("2000.25");
   await page.locator("[name=note]").fill("本次到账");
@@ -197,7 +238,7 @@ try {
     new Date(savedProgress.progress.at(-1).at).toLocaleDateString("zh-CN"),
   );
   await expect(page.locator("#case-table")).toContainText("进展已修改：等待开庭。");
-  await page.getByRole("button", { name: "应付", exact: true }).click();
+  await page.getByRole("button", { name: "待开票", exact: true }).click();
   await page.locator("[name=amount]").fill("5000");
   await page.locator("[name=note]").fill("第二期费用待开票");
   await page.getByRole("button", { name: "标记待开票", exact: true }).click();
@@ -300,6 +341,7 @@ try {
     Array.from(fs.readFileSync(exportPath)),
   );
   assert.equal(exported.length, 1);
+  assert.equal(exported[0]["未付金额"], 7000.25);
   assert.equal(exported[0]["内部案号"], "MAC-001");
   assert.equal(exported[0]["开票未付金额"], 3250.05);
   assert.equal(exported[0]["开票未付金额计算方式"], "手填");
@@ -353,7 +395,7 @@ try {
   await expect(page.locator("#lawyer-fee-stats .fa-dir-strip")).toBeVisible();
   await page.locator("#lawyer-fee-stats").getByRole("button", { name: "分配律师费", exact: true }).click();
   await expect(page.getByRole("heading", { name: "分配律师费" })).toBeVisible();
-  await page.locator("#fa-case-options input[type=checkbox]").first().check();
+  await page.locator("#fa-case-options label").filter({hasText:"MAC-001"}).locator("input").check();
   await page.locator("[data-fa-name]").fill("合作律师甲");
   await page.locator("[data-fa-value]").fill("30");
   await page.getByRole("button", { name: "预览分配", exact: true }).click();
@@ -364,7 +406,7 @@ try {
   await expect(page.locator("#lawyer-fee-stats")).toContainText("合作律师甲");
   await page.locator("#lawyer-fee-stats").getByRole("button", { name: "分配律师费", exact: true }).click();
   await page.locator('input[name="fa_direction"][value="inbound"]').check();
-  await page.locator("#fa-case-options input[type=checkbox]").first().check();
+  await page.locator("#fa-case-options label").filter({hasText:"MAC-001"}).locator("input").check();
   await page.locator('input[name="fa_from_lawyer"]').fill("来源律师乙");
   await page.locator('select[name="fa_in_kind"]').selectOption("rate");
   await page.locator('input[name="fa_in_value"]').fill("20");
@@ -382,7 +424,13 @@ try {
   await page.locator('[data-fa-dir=""]').click();
   const beforeAllocExport = await downloadCount();
   await page.locator("#fa-history-export").click();
-  await expect.poll(downloadCount).toBe(beforeAllocExport + 1);
+  const allocationFile = await waitDownload(beforeAllocExport);
+  const allocationRows = await page.evaluate(bytes => {
+    const wb = XLSX.read(new Uint8Array(bytes));
+    return XLSX.utils.sheet_to_json(wb.Sheets["分配记录"]);
+  }, Array.from(fs.readFileSync(allocationFile)));
+  assert.deepEqual(Object.fromEntries(allocationRows.map(r => [r["方向"],r["分配金额（元）"]])), {分入:400.05,分出:600.08});
+  await expect(page.locator('.fa-dir-card[data-dir=""] strong')).toContainText("-200.03");
   await page.locator("#close-modal").click();
   await expect(page.locator("#modal")).not.toBeVisible();
   await page.screenshot({
@@ -410,7 +458,7 @@ try {
   await page.getByRole("button", { name: "保存格言", exact: true }).click();
   await page.getByRole("button", { name: "工作台", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "以法为业，守护公正。", exact: true }),
+    page.locator(".daily-note").filter({ hasText: "以法为业，守护公正。" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "设置与备份", exact: true }).click();
   await expect(page.locator("[data-homepage]")).toHaveAttribute(
@@ -438,7 +486,7 @@ try {
     backup = JSON.parse(fs.readFileSync(backupPath, "utf8"));
   assert.equal(backup.data.cases.length, 4);
   const c = backup.data.cases.find((c) => c.case_no === "MAC-001");
-  assert.equal(c.collections.length, 1);
+  assert.equal(c.collections.length, 2);
   assert.equal(c.progress.length, 1);
   assert.equal(c.collected_amount, 3000.25);
   assert.equal(c.case_stage, "一审");
@@ -482,7 +530,7 @@ try {
   await page.getByRole("button", { name: "恢复默认", exact: true }).click();
   await page.getByRole("button", { name: "工作台", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: dailyMotto(), exact: true }),
+    page.locator(".daily-note").filter({ hasText: dailyMotto() }),
   ).toBeVisible();
   // Exercise native IPC and update rendering without creating a fake GitHub release.
   await page.getByRole("button", { name: "设置与备份", exact: true }).click();
@@ -626,7 +674,7 @@ try {
     .poll(() => application.evaluate(() => globalThis.updateDownloadCalls))
     .toContain("https://cloud.siliconflow.cn/account/ak");
   // Verify in-app Quick Links panel: 6 public presets, add custom URL, drag reorder, and openExternal
-  await page.locator("#quick-links-trigger").click();
+  await page.keyboard.press("Meta+k");
   await expect(page.locator("#quick-links-backdrop")).toBeVisible();
   await expect(page.locator(".ql-card")).toHaveCount(6);
   await page.locator("#ql-open-add").click();
@@ -656,7 +704,7 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") cspErrors.push(m.text());
   });
-  await page.locator("#legal-calc-trigger").click();
+  await page.keyboard.press("Meta+Shift+k");
   await expect(page.locator("#legal-calc-backdrop")).toBeVisible();
   await expect(page.locator(".lc-card")).toHaveCount(10);
   await page.locator('.lc-card[data-tool="vat"]').click();

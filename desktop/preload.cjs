@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld(
       return () =>
         ipcRenderer.removeListener("hengzhang:update-state", listener);
     },
+    onResume: (callback) => {
+      const listener = () => callback();
+      ipcRenderer.on("hengzhang:resume", listener);
+      return () => ipcRenderer.removeListener("hengzhang:resume", listener);
+    },
     onShowUpdates: (callback) => {
       const listener = () => callback();
       ipcRenderer.on("hengzhang:show-updates", listener);

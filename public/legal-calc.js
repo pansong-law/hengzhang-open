@@ -2314,8 +2314,8 @@ calc();
    const btn=document.createElement('button');
    btn.type='button';btn.id='legal-calc-trigger';btn.className='ql-trigger lc-trigger';
    btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
-   btn.title='打开法律计算与自定义小工具';
-   btn.innerHTML=`<span class="lc-trig-emblem">${svg(ICONS.brand,13)}</span><span class="ql-trigger-label">法律计算</span>`;
+   btn.title='打开法律计算（⌘⇧K）';btn.setAttribute('aria-keyshortcuts','Meta+Shift+K');
+   btn.innerHTML=`<span class="lc-trig-emblem">${svg(ICONS.brand,13)}</span><span class="ql-trigger-label">法律计算</span><kbd class="ql-trigger-kbd">⌘⇧K</kbd>`;
    btn.addEventListener('click',()=>isOpen?closeModal():openModal());
    const updates=header.querySelector('.header-updates');
    const ql=document.getElementById('quick-links-trigger');
@@ -2329,6 +2329,9 @@ calc();
   }
 
   document.addEventListener('keydown',e=>{
+   if((e.metaKey||e.ctrlKey)&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+    e.preventDefault();if(!e.repeat){if(isOpen)closeModal();else openModal()}return;
+   }
    if(!isOpen)return;
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeModal();return}
    if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='k')closeModal();

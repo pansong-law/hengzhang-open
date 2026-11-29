@@ -4,6 +4,7 @@ import {
   Menu,
   dialog,
   ipcMain,
+  powerMonitor,
   shell,
   net,
 } from "electron";
@@ -304,7 +305,7 @@ else {
           window = new BrowserWindow({
             width: 1380,
             height: 900,
-            minWidth: 1000,
+            minWidth: 800,
             minHeight: 680,
             title: "衡账",
             titleBarStyle: "hiddenInset",
@@ -367,6 +368,7 @@ else {
           });
           window.loadURL(origin + "/");
         }
+        powerMonitor.on("resume", () => window?.webContents.send("hengzhang:resume"));
         createWindow();
         app.on("activate", () => {
           if (!window) createWindow();

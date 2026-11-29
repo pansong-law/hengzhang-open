@@ -259,13 +259,7 @@ async function refreshDailyMotto() {
       // A save, restore or full refresh may have supplied newer preferences.
       if (data.preferences !== previous) return;
       data.preferences = result.preferences;
-      if (view === "dash") {
-        const heading = $(".welcome-strip h1"), date = $(".welcome-strip .eyebrow");
-        if (heading && date) {
-          heading.textContent = data.preferences.dashboard_motto;
-          date.textContent = today().replaceAll("-", " / ");
-        }
-      }
+      paintDailyNote();
     } catch {
       // Keep the current text and retry locally; never interrupt an open form.
     } finally {
@@ -273,6 +267,20 @@ async function refreshDailyMotto() {
     }
   })();
   return mottoFlight;
+}
+function paintDailyNote() {
+  const { dashboard_motto, motto_date } = data.preferences;
+  const compact = $("#module-motto");
+  compact.hidden = view === "dash";
+  compact.textContent = dashboard_motto;
+  compact.title = dashboard_motto;
+  if (view !== "dash") return;
+  const note = $(".welcome-strip .daily-note"), date = $(".welcome-strip time");
+  if (note && date) {
+    note.textContent = dashboard_motto;
+    date.dateTime = motto_date;
+    date.textContent = motto_date.replaceAll("-", " / ");
+  }
 }
 async function refresh() {
   data = await api("workspace");
@@ -289,9 +297,11 @@ async function navigate(next) {
   view = next;
   document
     .querySelectorAll("[data-nav]")
-    .forEach((el) =>
-      el.classList.toggle("nav-active", el.dataset.nav === view),
-    );
+    .forEach((el) => {
+      el.classList.toggle("nav-active", el.dataset.nav === view);
+      if (el.dataset.nav === view) el.setAttribute("aria-current", "page");
+      else el.removeAttribute("aria-current");
+    });
   $("#crumb").textContent = titles[view];
   if (view === "settings") backupInfo = await api("backups");
   await refreshDailyMotto();
@@ -304,6 +314,7 @@ function render() {
     cases: renderCases,
     settings: renderSettings,
   })[view]();
+  paintDailyNote();
 }
 function renderDash() {
   const payable = data.cases.filter((c) => c.payable.current),
@@ -319,11 +330,7 @@ function renderDash() {
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       .slice(0, 6);
   const content =
-    '<div class="page-heading"><div class="welcome-strip"><div class="eyebrow">' +
-    today().replaceAll("-", " / ") +
-    "</div><h1>" +
-    esc(data.preferences.dashboard_motto) +
-    "</h1><p>在办 " +
+    '<div class="page-heading"><div class="welcome-strip"><time class="eyebrow"></time><h1>工作台</h1><p class="daily-note"></p><p>在办 ' +
     data.summary.active +
     " 件 · 共 " +
     data.summary.count +
@@ -662,7 +669,7 @@ function renderCaseTable() {
             c.id +
             '">到账</button><button class="text-button" data-action="payable" data-id="' +
             c.id +
-            '">应付</button><button class="text-button" data-action="progress" data-id="' +
+            '">待开票</button><button class="text-button" data-action="progress" data-id="' +
             c.id +
             '">进展</button>' +
             (c.track === "advisory"
@@ -675,7 +682,9 @@ function renderCaseTable() {
         })
         .join("") +
       "</tbody></table></div>"
-    : '<div class="panel empty"><strong>没有符合条件的案件</strong><p>调整筛选条件，或新建、导入案件。</p><button data-action="reset-filter">重置筛选</button> <button class="primary" data-action="new">新建案件</button></div>';
+    : data.cases.length
+      ? '<div class="panel empty"><strong>没有符合条件的案件</strong><p>清除筛选可查看全部案件，包括已结和中止的案件。</p><button data-action="reset-filter">清除筛选</button></div>'
+      : '<div class="panel empty"><strong>还没有案件</strong><p>登记第一件案件，或从 Excel 导入已有台账。</p><button data-action="import">导入 Excel 台账</button> <button class="primary" data-action="new">新建案件</button></div>';
 }
 function statsPanels() {
   const rows = Object.entries(data.tracks).map(([track, label]) => {
@@ -2952,6 +2961,7 @@ document.addEventListener("change", async (e) => {
     el.disabled = false;
   }
 });
+window.hengzhang?.onResume?.(refreshDailyMotto);
 setInterval(refreshDailyMotto, 60000);
 document.addEventListener("visibilitychange", refreshDailyMotto);
 window.addEventListener("focus", refreshDailyMotto);
