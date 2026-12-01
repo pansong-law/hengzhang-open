@@ -1555,7 +1555,8 @@ nav button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: curr
 .welcome-strip .daily-note { font: 15px/1.6 var(--display); color: #516d79; margin: 0 0 4px; }
 .ledger .client-cell strong, .ledger .case-number .case-open, .ledger .amount-cell.due { font-weight: 650; }
 th { font-size: 12px; color: #506571; }
-td.num, .ledger th:nth-child(n+4):nth-child(-n+8), .dashboard-stats th:nth-child(n+3), #lawyer-fee-stats th:nth-child(n+3) { text-align: right; }
+th.num, td.num, .ledger th:nth-child(n+4):nth-child(-n+8) { text-align: right; }
+#lawyer-fee-stats .num .text-button { font: inherit; padding: 0; }
 .table-wrap:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (min-width: 761px) and (max-width: 1100px) {
   .desk { grid-template-columns: 138px minmax(0, 1fr); }

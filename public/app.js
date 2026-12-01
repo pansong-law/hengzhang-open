@@ -707,13 +707,13 @@ function statsPanels() {
       .slice(0, 10),
     max = Math.max(1, ...clients.map(([, cs]) => sum(cs, "unpaid")));
   return (
-    '<section class="dashboard-stats" aria-label="费用统计"><div class="panel"><div class="panel-head"><div><h2>费用统计</h2><p class="hint">按全部案件汇总；未登记的金额不计入合计。</p></div><button data-action="export-all">导出全部台账</button></div><h3>按业务类型</h3><div class="table-wrap"><table><thead><tr><th>类型</th><th>案件数</th><th>签约律师费</th><th>已开票</th><th>已收款</th><th>未付金额</th><th>开票未付金额</th></tr></thead><tbody>' +
+    '<section class="dashboard-stats" aria-label="费用统计"><div class="panel"><div class="panel-head"><div><h2>费用统计</h2><p class="hint">按全部案件汇总；未登记的金额不计入合计。</p></div><button data-action="export-all">导出全部台账</button></div><h3>按业务类型</h3><div class="table-wrap"><table><thead><tr><th>类型</th><th class="num">案件数</th><th class="num">签约律师费</th><th class="num">已开票</th><th class="num">已收款</th><th class="num">未付金额</th><th class="num">开票未付金额</th></tr></thead><tbody>' +
     rows
       .map(
         ({ label, list }) =>
           "<tr><td>" +
           label +
-          "</td><td>" +
+          '</td><td class="num">' +
           list.length +
           "</td>" +
           ["signed", "invoice", "received", "unpaid", "invoiced_unpaid"]
@@ -849,7 +849,7 @@ function lawyerFeeStatsHtml() {
     '<section class="panel" id="lawyer-fee-stats"><div class="panel-head"><div><h2>承办律师费用统计</h2><p class="hint">案件费用按承办归属；律师费分配按方向分别统计“分出（分给他人）”与“分入（他人分给我）”，不改变案件已收金额。</p></div><div class="page-actions"><button data-action="fee-allocation" data-dir="outbound">分配律师费</button><button data-action="fee-history">分配记录</button></div></div>' +
     dirStrip +
     (rows.length
-      ? '<div class="table-wrap"><table><thead><tr><th>律师</th><th>承办案件数</th><th>签约律师费</th><th>已收律师费</th><th>未付金额</th><th>开票未付金额</th><th>↗ 分出（分给TA）</th><th>↙ 分入（TA分给我）</th></tr></thead><tbody>' +
+      ? '<div class="table-wrap"><table><thead><tr><th>律师</th><th class="num">承办案件数</th><th class="num">签约律师费</th><th class="num">已收律师费</th><th class="num">未付金额</th><th class="num">开票未付金额</th><th class="num">↗ 分出（分给TA）</th><th class="num">↙ 分入（TA分给我）</th></tr></thead><tbody>' +
         rows
           .map(
             ([name, row]) =>
